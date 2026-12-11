@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang='en'>
+
+<head>
+    <meta charset='UTF-8' />
+    <title>User Management API</title>
+    <link rel="stylesheet" href="/ums-docs/public/res/swagger-ui.css" />
+    <link rel="stylesheet" href="/ums-docs/public/res/flattop.css" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/ums-docs/public/res/favicon-16x16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/ums-docs/public/res/favicon-32x32.png" />
+</head>
+
+<body>
+    <div id='swagger-ui'></div>
+    <script src="/ums-docs/public/res/swagger-ui-bundle.js"></script>
+    <script>
+        window.onload = function() {
+            SwaggerUIBundle({
+                url: '/ums-docs/public/swagger/ums-api-public.yml',
+                dom_id: '#swagger-ui',
+                presets: [
+                    SwaggerUIBundle.presets.apis
+                ],
+                deepLinking: true,
+                tagsSorter: "alpha",
+                validatorUrl: null
+            });
+        };
+    </script>
+</body>
+
+</html>

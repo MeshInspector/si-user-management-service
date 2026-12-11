@@ -1,0 +1,8 @@
+micronaut:
+  metrics:
+    enabled: false
+    export:
+      newrelic:
+        enabled: false
+mailbluster:
+  enabled: false

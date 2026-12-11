@@ -1,0 +1,2 @@
+ALTER TABLE "users"
+    ADD COLUMN service_user BOOLEAN NOT NULL DEFAULT FALSE;

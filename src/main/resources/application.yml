@@ -1,0 +1,159 @@
+micronaut:
+  router:
+    static-resources:
+      ums-docs-public-res:
+        paths: classpath:META-INF/swagger/views/swagger-ui/res
+        mapping: /ums-docs/public/res/**
+      ums-docs-public-spec:
+        paths: classpath:META-INF/swagger
+        mapping: /ums-docs/public/swagger/**
+      ums-docs-public:
+        paths: classpath:META-INF/swagger/views/swagger-ui/public
+        mapping: /ums-docs/public/**
+      ums-docs-private-res:
+        paths: classpath:META-INF/swagger/views/swagger-ui/res
+        mapping: /ums-docs/private/res/**
+      ums-docs-private-spec:
+        paths: classpath:META-INF/swagger
+        mapping: /ums-docs/private/swagger/**
+      ums-docs-private:
+        paths: classpath:META-INF/swagger/views/swagger-ui/private
+        mapping: /ums-docs/private/**
+  metrics:
+    enabled: true
+    export:
+      newrelic:
+        enabled: true # Needed for custom metrics
+        apiKey: ${NEW_RELIC_LICENSE_KEY:}
+        serviceName: ${NEW_RELIC_APP_NAME:ums-api}
+        step: PT1M
+    binders: # Agent will send these metrics
+      jvm:
+        enabled: false
+      web:
+        enabled: false
+      uptime:
+        enabled: false
+      processor:
+        enabled: false
+      files:
+        enabled: false
+      logback:
+        enabled: false
+  http:
+    services:
+      base-api:
+        urls:
+          - ${API_BASE_URL:`http://127.0.0.1:8000`}
+        connection-pool-idle-timeout: 30s
+        read-timeout: 10s
+        connect-timeout: 3s
+        max-connections: 20
+      mailbluster:
+        urls:
+          - ${MAILBLUSTER_API_URL:`https://api.mailbluster.com`}
+        connection-pool-idle-timeout: 30s
+        read-timeout: 8s
+        connect-timeout: 3s
+        max-connections: 10
+  serde:
+    serialization:
+      inclusion: ALWAYS
+  caches:
+    jwks:
+      expire-after-write: 24h
+  application:
+    name: user-management
+  security:
+    enabled: true
+    authentication: bearer
+    token:
+      jwt:
+        enabled: false
+        signatures:
+          jwks:
+            cognito:
+              url: ${COGNITO_JWKS_URL:test}
+    oauth2:
+      enabled: false
+      openid:
+        issuer: ${COGNITO_ISSUER_URL:test}
+    intercept-url-map:
+      - pattern: /ums-docs/**
+        http-method: GET
+        access:
+          - isAnonymous()
+    endpoints:
+      login:
+        enabled: false
+      logout:
+        enabled: false
+
+cognito:
+  client-id: ${CLIENT_ID:test}
+  token-url: ${COGNITO_TOKEN_URL:test}
+  user-pool-id: ${COGNITO_USER_POOL_ID:test}
+
+# Empty base-url or client-secret disables the Keycloak calls entirely, which is the state of every
+# environment where Keycloak is not deployed yet.
+keycloak:
+  base-url: ${KEYCLOAK_BASE_URL:}
+  realm: ${KEYCLOAK_REALM:main}
+  client-id: ${KEYCLOAK_CLIENT_ID:si-backend}
+  client-secret: ${KEYCLOAK_CLIENT_SECRET:}
+
+datasources:
+  default:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:usermanagementdev}?currentSchema=${DB_SCHEMA:public}
+    username: ${DB_USERNAME:db_user}
+    password: ${DB_PASSWORD:db_password}
+    driver-class-name: org.postgresql.Driver
+    schema-generate: NONE
+    dialect: POSTGRES
+    db-type: postgres
+    transaction-manager-enabled: true
+
+flyway:
+  datasources:
+    default:
+      enabled: true
+      baseline-on-migrate: true
+      auto-migrate: true
+      default-schema: ${DB_SCHEMA:public}
+      schemas:
+        - ${DB_SCHEMA:public}
+      locations:
+        - classpath:db/migration
+
+logger:
+  levels:
+    io.micronaut.flyway: DEBUG
+    org.flywaydb: DEBUG
+    io.micronaut.security: INFO
+
+user-management:
+  api-token: ${API_TOKEN}
+  restricted-regions: ${RESTRICTED_REGIONS:US}
+
+mailbluster:
+  enabled: ${MAILBLUSTER_ENABLED:true}
+  api-keys:
+    meshinspector: ${MAILBLUSTER_API_KEY_MESHINSPECTOR:}
+    smileinspector: ${MAILBLUSTER_API_KEY_SMILEINSPECTOR:}
+
+aws:
+  region: us-east-1
+  sqs:
+    billing-profile-updates-queue-url: ${BILLING_PROFILE_UPDATES_QUEUE_URL:}
+
+dynamodb:
+  public-tokens-table-name: ${PUBLIC_TOKENS_TABLE_NAME:public-tokens-table-local}
+  account-limits-table-name: ${ACCOUNT_LIMITS_TABLE_NAME:account-limits-local}
+  status-overrides-table-name: ${STATUS_OVERRIDES_TABLE_NAME:status-overrides-local}
+
+app:
+  metadata:
+    service-name: ${NEW_RELIC_APP_NAME:ums-api}
+    service-version: "1.0.0"
+    environment: ${ENVIRONMENT:local}
+    host: ${HOST_INSTANCE_ID:unknown-host}

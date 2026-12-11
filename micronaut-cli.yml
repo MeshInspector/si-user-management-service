@@ -1,0 +1,6 @@
+applicationType: default
+defaultPackage: com.adalisk.services
+testFramework: junit
+sourceLanguage: kotlin
+buildTool: gradle_kotlin
+features: [ app-name, data, data-r2dbc, gradle, http-client-test, junit, kotlin, kotlin-application, ksp, logback, micronaut-aot, micronaut-build, micronaut-http-validation, netty-server, postgres, r2dbc, readme, security-annotations, security-jwt, serialization-jackson, shade, static-resources, test-resources, validation, yaml, yaml-build ]
