@@ -9,3 +9,7 @@ It is also responsible for JWT token enrichment and providing effective list of 
 After first installation, we don't have users in the database and therefore cannot run UI import functionality.
 For that purpose you can call /v1/users/actions/import directly using Postman or curl with the API token (`API_TOKEN`).
 After initial import is done, you can use UI import functionality any time.
+
+# License
+
+The source code in this repository is licensed under the GNU General Public License v3.0 only (`GPL-3.0-only`). The full text is in [LICENSE](LICENSE).
