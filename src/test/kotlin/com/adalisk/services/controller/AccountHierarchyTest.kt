@@ -364,6 +364,36 @@ class AccountHierarchyTest {
     }
 
     @Test
+    fun rootAdminListsSubAccountsOfOneAccount() {
+        val parentA = createParentOwner("parent-a@example.com")
+        val parentB = createParentOwner("parent-b@example.com")
+        val subA = createAccount(AccountDto(accountName = "Sub A", appName = AppName.SMILEINSPECTOR), jwtOf(parentA))
+        createAccount(AccountDto(accountName = "Sub B", appName = AppName.SMILEINSPECTOR), jwtOf(parentB))
+
+        @Suppress("UNCHECKED_CAST")
+        val items = client.toBlocking().retrieve(
+            HttpRequest.GET<Any>("/v1/accounts/${parentA.accountUid}/sub-accounts").bearerAuth(rootJwt),
+            accountListArgument,
+        ).items as List<AccountWithOwnerDto>
+
+        assertEquals(listOf(subA.uid.toString()), items.map { it.uid })
+    }
+
+    @Test
+    fun onlyRootAdminListsSubAccountsOfAnAccount() {
+        val parent = createParentOwner("parent@example.com")
+
+        val exception = assertThrows<HttpClientResponseException> {
+            client.toBlocking().retrieve(
+                HttpRequest.GET<Any>("/v1/accounts/${parent.accountUid}/sub-accounts").bearerAuth(jwtOf(parent)),
+                accountListArgument,
+            )
+        }
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exception.status)
+    }
+
+    @Test
     fun parentListsOnlyItsOwnSubAccountsViaCurrentAccount() {
         val parentA = createParentOwner("parent-a@example.com")
         val parentB = createParentOwner("parent-b@example.com")

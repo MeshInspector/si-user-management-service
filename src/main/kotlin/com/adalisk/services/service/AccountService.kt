@@ -86,11 +86,27 @@ open class AccountService(
     suspend fun getCurrentAccountSubAccounts(
         pageable: Pageable,
         searchTerm: String?,
+    ): PaginatedResponse<AccountWithOwnerDto> = findSubAccounts(currentAccount().id, pageable, searchTerm)
+
+    suspend fun getSubAccounts(
+        accountUid: UUID,
+        pageable: Pageable,
+        searchTerm: String?,
+    ): PaginatedResponse<AccountWithOwnerDto> {
+        val account = accountRepository.findByUid(accountUid)
+            ?: throw ObjectNotFoundException("Account with uid $accountUid not found")
+        return findSubAccounts(account.id, pageable, searchTerm)
+    }
+
+    private suspend fun findSubAccounts(
+        parentAccountId: Long?,
+        pageable: Pageable,
+        searchTerm: String?,
     ): PaginatedResponse<AccountWithOwnerDto> =
         accountRepository.findAllAccountsWithOwner(
             searchTerm,
             null,
-            currentAccount().id,
+            parentAccountId,
             AccountRelation.SUB.name,
             regionAccessPolicy.excludedRegionsForQuery(), regionAccessPolicy.ownAccountUidForQuery(),
             if (pageable.isUnpaged) Pageable.from(0, DEFAULT_SUB_ACCOUNTS_PAGE_SIZE) else pageable

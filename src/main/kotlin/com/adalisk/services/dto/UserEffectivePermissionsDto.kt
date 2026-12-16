@@ -14,7 +14,7 @@ data class UserEffectivePermissionsDto(
     val firstName: String = "", // default for backward-compatible DynamoDB deserialization of pre-existing cache entries
     val lastName: String = "", // default for backward-compatible DynamoDB deserialization of pre-existing cache entries
     val disabled: Boolean,
-    val username: String,
+    val username: String = "",
     val accountUid: UUID,
     val accountName: String,
     val lastPaymentStatus: String? = null,

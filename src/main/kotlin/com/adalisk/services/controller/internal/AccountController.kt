@@ -258,6 +258,26 @@ open class AccountController(
         accountLimitsService.deleteOverride(uid)
     }
 
+    @PermissionsAllowed(Permission.ROOT_ADMIN)
+    @Produces(APPLICATION_JSON)
+    @Get("/{uid}/sub-accounts")
+    @Status(HttpStatus.OK)
+    @Operation(
+        summary = "List sub-accounts of an account",
+        description = "Root admin only. Without page/size returns the first 100 sub-accounts. " +
+            "Sub-account managers use GET /v1/accounts/current/sub-accounts.",
+    )
+    open suspend fun getSubAccounts(
+        pageable: Pageable,
+        @PathVariable uid: UUID,
+        @QueryValue searchTerm: String?,
+    ): PaginatedResponse<AccountWithOwnerDto> {
+        accessControlService.ensureAccountRegionAccessible(uid)
+        val result = accountService.getSubAccounts(uid, pageable, searchTerm)
+        log.info("Fetched sub-accounts of account $uid, searchTerm: ${searchTerm ?: ""}, accounts.size: ${result.items.size}")
+        return result
+    }
+
     // TODO: ACCOUNT_ADMIN should not be here, only ROOT_ADMIN. Use CurrentAccountController instead.
     @PermissionsAllowed(Permission.ROOT_ADMIN, Permission.ACCOUNT_ADMIN, Permission.MANAGE_SUB_ACCOUNTS)
     @Produces(APPLICATION_JSON)
