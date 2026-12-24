@@ -397,7 +397,7 @@ open class UserService(
         val deleteAccount = canManageUsers && isLastUserInAccount && accountService.isDeletable(account)
 
         accountRepository.findByAccountOwnerId(user.id)
-            .filter { it.id != account.id }
+            .filter { !deleteAccount || it.id != account.id }
             .forEach { ownedAccount ->
                 accountRepository.update(ownedAccount.copy(accountOwnerId = null))
                 log.info("Cleared owner of account ${ownedAccount.uid} because its owner ${user.uid} is being deleted")
