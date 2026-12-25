@@ -378,7 +378,8 @@ open class UserService(
         val account = accountRepository.findById(user.accountId)
             ?: throw ObjectNotFoundException("Account with uid ${user.accountId} not found")
 
-        if (!accessControlService.canManageUsersInAccount(account.uid)) {
+        val canManageUsers = accessControlService.canManageUsersInAccount(account.uid)
+        if (!canManageUsers && !accessControlService.canViewSubAccount(account.uid)) {
             log.warn("User attempted to delete user uid: $uid from account uid: ${account.uid}")
             throw IllegalAccessException("Insufficient permissions to delete user with uid: $uid")
         }
@@ -386,14 +387,17 @@ open class UserService(
         if (user.systemUser)
             throw IllegalArgumentException("Cannot delete system user with uid $uid")
 
+        if (user.serviceUser && !canManageUsers)
+            throw IllegalArgumentException("Cannot delete service user with uid $uid")
+
         val isLastUserInAccount = userRepository.findByAccountId(account.id).all { it.id == user.id }
         if (account.accountOwnerId == user.id && !isLastUserInAccount) {
             throw IllegalArgumentException("Cannot delete user because this account has other users")
         }
-        val deleteAccount = isLastUserInAccount && accountService.isDeletable(account)
+        val deleteAccount = canManageUsers && isLastUserInAccount && accountService.isDeletable(account)
 
         accountRepository.findByAccountOwnerId(user.id)
-            .filter { it.id != account.id }
+            .filter { !deleteAccount || it.id != account.id }
             .forEach { ownedAccount ->
                 accountRepository.update(ownedAccount.copy(accountOwnerId = null))
                 log.info("Cleared owner of account ${ownedAccount.uid} because its owner ${user.uid} is being deleted")

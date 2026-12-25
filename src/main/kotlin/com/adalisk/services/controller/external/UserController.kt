@@ -3,6 +3,7 @@ package com.adalisk.services.controller.external
 import com.adalisk.services.auth.Permission.ACCOUNT_ADMIN
 import com.adalisk.services.auth.Permission.CASES_READ
 import com.adalisk.services.auth.Permission.CASES_WRITE
+import com.adalisk.services.auth.Permission.MANAGE_SUB_ACCOUNTS
 import com.adalisk.services.auth.Permission.ROOT_ADMIN
 import com.adalisk.services.auth.PermissionsAllowed
 import com.adalisk.services.dto.AccountDto
@@ -106,7 +107,7 @@ open class UserController(
 
     @Delete("/{uid}")
     @Status(HttpStatus.NO_CONTENT)
-    @PermissionsAllowed(ROOT_ADMIN, ACCOUNT_ADMIN)
+    @PermissionsAllowed(ROOT_ADMIN, ACCOUNT_ADMIN, MANAGE_SUB_ACCOUNTS)
     open suspend fun deleteUser(@PathVariable uid: UUID) {
         userService.deleteUser(uid)
     }

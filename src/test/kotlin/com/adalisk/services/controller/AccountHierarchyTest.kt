@@ -15,6 +15,7 @@ import com.adalisk.services.dto.UserExistsResponseDto
 import com.adalisk.services.dto.UsersListItemDto
 import com.adalisk.services.entity.Account
 import com.adalisk.services.entity.AccountHierarchy
+import com.adalisk.services.entity.User
 import com.adalisk.services.entity.UserRole
 import com.adalisk.services.repository.AccountBillingStateRepository
 import com.adalisk.services.repository.AccountHierarchyRepository
@@ -521,8 +522,8 @@ class AccountHierarchyTest {
             UserDto::class.java,
         )
 
-    private fun deleteUser(user: UserDto) =
-        client.toBlocking().exchange(HttpRequest.DELETE<Any>("/v1/users/${user.uid}").bearerAuth(rootJwt), Any::class.java)
+    private fun deleteUser(user: UserDto, jwt: String = rootJwt) =
+        client.toBlocking().exchange(HttpRequest.DELETE<Any>("/v1/users/${user.uid}").bearerAuth(jwt), Any::class.java)
 
     private fun grantAccountAdminRole(user: UserDto) = runBlocking {
         val account = accountRepository.findByUid(user.accountUid!!)!!
@@ -680,5 +681,147 @@ class AccountHierarchyTest {
         }
 
         assertEquals(HttpStatus.UNAUTHORIZED, exception.status)
+    }
+
+    @Test
+    fun subAccountManagerDeletesUserInOwnSubAccount() {
+        val owner = createAccountOwner("owner@example.com")
+        val manager = createUserIn(owner.accountUid!!, "manager@example.com")
+        grantSubAccountManagerRole(manager)
+        val sub = createAccount(AccountDto(accountName = "Sub", appName = AppName.SMILEINSPECTOR), jwtOf(manager))
+        val subUser = createUserIn(sub.uid!!, "sub@example.com")
+
+        val response = deleteUser(subUser, jwtOf(manager))
+
+        assertEquals(HttpStatus.NO_CONTENT, response.status)
+        assertNull(runBlocking { userRepository.findByUid(subUser.uid!!) })
+    }
+
+    @Test
+    fun subAccountManagerCannotDeleteUserInForeignSubAccount() {
+        val parentA = createParentOwner("parent.a@example.com")
+        val parentB = createParentOwner("parent.b@example.com")
+        val subB = createAccount(AccountDto(accountName = "Sub B", appName = AppName.SMILEINSPECTOR), jwtOf(parentB))
+        val subBUser = createUserIn(subB.uid!!, "sub.b@example.com")
+
+        val exception = assertThrows<HttpClientResponseException> {
+            deleteUser(subBUser, jwtOf(parentA))
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.status)
+    }
+
+    @Test
+    fun subAccountManagerWithoutAccountAdminCannotDeleteParentAccountUsers() {
+        val owner = createAccountOwner("owner@example.com")
+        val manager = createUserIn(owner.accountUid!!, "manager@example.com")
+        grantSubAccountManagerRole(manager)
+        val colleague = createUserIn(owner.accountUid!!, "colleague@example.com")
+
+        val colleagueException = assertThrows<HttpClientResponseException> {
+            deleteUser(colleague, jwtOf(manager))
+        }
+        assertEquals(HttpStatus.FORBIDDEN, colleagueException.status)
+
+        val selfException = assertThrows<HttpClientResponseException> {
+            deleteUser(manager, jwtOf(manager))
+        }
+        assertEquals(HttpStatus.FORBIDDEN, selfException.status)
+    }
+
+    @Test
+    fun subAccountUserWithManageSubAccountsCannotDeleteParentAccountUser() {
+        val parent = createParentOwner("parent@example.com")
+        val parentColleague = createUserIn(parent.accountUid!!, "colleague@example.com")
+        val sub = createAccount(AccountDto(accountName = "Sub", appName = AppName.SMILEINSPECTOR), jwtOf(parent))
+        val subUser = createUserIn(sub.uid!!, "sub@example.com")
+        grantSubAccountManagerRole(subUser)
+
+        val exception = assertThrows<HttpClientResponseException> {
+            deleteUser(parentColleague, jwtOf(subUser))
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.status)
+    }
+
+    @Test
+    fun subAccountManagerDeletingLastUserKeepsTheSubAccount() {
+        val parent = createParentOwner("parent@example.com")
+        val sub = createAccount(AccountDto(accountName = "Sub", appName = AppName.SMILEINSPECTOR), jwtOf(parent))
+        val subUser = createUserIn(sub.uid!!, "sub@example.com")
+
+        val response = deleteUser(subUser, jwtOf(parent))
+
+        assertEquals(HttpStatus.NO_CONTENT, response.status)
+        assertNull(runBlocking { userRepository.findByUid(subUser.uid!!) })
+        assertNotNull(runBlocking { accountRepository.findByUid(sub.uid!!) })
+        assertTrue(runBlocking { accountHierarchyRepository.existsByParentAccountUidAndChildAccountUid(parent.accountUid!!, sub.uid!!) })
+    }
+
+    @Test
+    fun subAccountManagerDeletingLastUserWhoOwnsTheSubAccountClearsTheOwner() {
+        val parent = createParentOwner("parent@example.com")
+        val sub = createAccount(AccountDto(accountName = "Sub", appName = AppName.SMILEINSPECTOR), jwtOf(parent))
+        val subUser = createUserIn(sub.uid!!, "sub@example.com")
+        runBlocking {
+            val subAccount = accountRepository.findByUid(sub.uid!!)!!
+            val subUserId = userRepository.findByUid(subUser.uid!!)!!.id
+            accountRepository.update(subAccount.copy(accountOwnerId = subUserId))
+        }
+
+        val response = deleteUser(subUser, jwtOf(parent))
+
+        assertEquals(HttpStatus.NO_CONTENT, response.status)
+        val remainingSub = runBlocking { accountRepository.findByUid(sub.uid!!) }
+        assertNotNull(remainingSub)
+        assertNull(remainingSub!!.accountOwnerId)
+    }
+
+    @Test
+    fun subAccountManagerCannotDeleteOwnerWhenOtherUsersExist() {
+        val parent = createParentOwner("parent@example.com")
+        val sub = createAccount(AccountDto(accountName = "Sub", appName = AppName.SMILEINSPECTOR), jwtOf(parent))
+        val ownerUser = createUserIn(sub.uid!!, "owner@example.com")
+        createUserIn(sub.uid!!, "other@example.com")
+        runBlocking {
+            val subAccount = accountRepository.findByUid(sub.uid!!)!!
+            val ownerUserId = userRepository.findByUid(ownerUser.uid!!)!!.id
+            accountRepository.update(subAccount.copy(accountOwnerId = ownerUserId))
+        }
+
+        val exception = assertThrows<HttpClientResponseException> {
+            deleteUser(ownerUser, jwtOf(parent))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.status)
+    }
+
+    @Test
+    fun subAccountManagerCannotDeleteServiceUser() {
+        val parent = createParentOwner("parent@example.com")
+        val sub = createAccount(AccountDto(accountName = "Sub", appName = AppName.SMILEINSPECTOR), jwtOf(parent))
+        val subAccountId = runBlocking { accountRepository.findByUid(sub.uid!!)!!.id }
+        val serviceUser = runBlocking {
+            userRepository.save(
+                User(
+                    uid = UUID.randomUUID(),
+                    firstName = "Service",
+                    lastName = "User",
+                    email = "service@example.com",
+                    accountId = subAccountId,
+                    username = "service",
+                    serviceUser = true,
+                )
+            )
+        }
+
+        val exception = assertThrows<HttpClientResponseException> {
+            client.toBlocking().exchange(
+                HttpRequest.DELETE<Any>("/v1/users/${serviceUser.uid}").bearerAuth(jwtOf(parent)),
+                Any::class.java,
+            )
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.status)
     }
 }
